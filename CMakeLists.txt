@@ -46,7 +46,7 @@ if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/image")
     add_custom_target(copy-runtime-assets ALL
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/image"
-            "${MY_OUTPUT_ROOT}/$<CONFIG>/image"
+            "${MY_OUTPUT_ROOT}/${MY_TARGET_ARCH}/$<CONFIG>/image"
         VERBATIM
     )
     add_dependencies(${MY_TARGET_NAME} copy-runtime-assets)

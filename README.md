@@ -41,7 +41,7 @@ Mokthyn 是一款**俯视角战术撤离射击游戏**。你在一片随机生�
 
 完整内容在 **新手手册** 里，这里挑几条最要紧的：
 
-**运行**：Windows 10/11 64 位，解压到有写入权限的目录（别放 `C:\Program Files`），双击 `Mokthyn.exe` 启动。首次启动会在 `%APPDATA%\mokthyn` 自动建存档目录。
+**运行**：Windows 10/11（32 位 / 64 位），解压到有写入权限的目录（别放 `C:\Program Files`），双击 `Mokthyn.exe` 启动。首次启动会在 `%APPDATA%\mokthyn` 自动建存档目录。
 
 **操作**：`WASD` 移动，方向键射击/挥刀，`F` 切换枪/刀，`R` 换弹，`E` 拾取，`H` 治疗，`K` 穿脱护甲，`Q` 撤离，`P` 暂停，`ESC` 回主菜单。
 
@@ -68,6 +68,24 @@ Mokthyn 是一款**俯视角战术撤离射击游戏**。你在一片随机生�
 - C++ 标准往 26 推，CMake 配置也在跟着调
 - 道具收集逻辑增强过，加了网络同步支持
 - 补了 EGE 的 LGPL-2.1 许可证归属
+
+## 🔧 从源码构建
+
+需要 CMake 3.25+ 和 MinGW-w64。项目提供 x64 / x86 两套 CMake Preset：
+
+```powershell
+# x64
+cmake --preset release
+cmake --build --preset release
+
+# x86（32 位）
+cmake --preset release-x86
+cmake --build --preset release-x86
+```
+
+产物分别位于 `build/x64/Release/Mokthyn.exe` 和 `build/x86/Release/Mokthyn.exe`。需要调试构建时，把命令里的 `release` 换成 `debug` 即可。
+
+x86 preset 默认使用 `D:/mingw32/bin/i686-w64-mingw32-g++.exe`，x64 preset 默认使用 `D:/mingw64/bin/x86_64-w64-mingw32-g++.exe`；工具链装在别的路径时，修改 `CMakePresets.json` 中对应的 `CMAKE_CXX_COMPILER` / `CMAKE_MAKE_PROGRAM`。32 位 EGE 静态库位于 `ege/lib/mingw32/`，构建方法见同目录的 `BUILD.txt`。
 
 ## 许可证
 
