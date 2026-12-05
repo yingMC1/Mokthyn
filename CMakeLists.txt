@@ -32,9 +32,14 @@ list(FILTER DEMO_SOURCE EXCLUDE REGEX "_test\\.cpp$")
 message("DEMO_SOURCE: ${DEMO_SOURCE}")
 
 add_executable(${MY_TARGET_NAME} ${DEMO_SOURCE})
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(MY_TARGET_ARCH "x64")
+else()
+    set(MY_TARGET_ARCH "x86")
+endif()
 set_target_properties(${MY_TARGET_NAME} PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${MY_OUTPUT_ROOT}/Debug"
-    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MY_OUTPUT_ROOT}/Release"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${MY_OUTPUT_ROOT}/${MY_TARGET_ARCH}/Debug"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MY_OUTPUT_ROOT}/${MY_TARGET_ARCH}/Release"
 )
 
 if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/image")
@@ -128,7 +133,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     elseif(CMAKE_HOST_UNIX)
         set(osLibDir "mingw-w64-debian")
     elseif(MINGW)
-        set(osLibDir "mingw64")
+        if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+            set(osLibDir "mingw64")
+        else()
+            set(osLibDir "mingw32")
+        endif()
     endif()
 
     target_compile_options(${MY_TARGET_NAME} PRIVATE -fstack-protector-strong)

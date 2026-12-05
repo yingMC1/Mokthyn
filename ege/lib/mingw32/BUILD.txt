@@ -1,0 +1,17 @@
+EGE 25.11 mingw32 static library
+================================
+
+Source:    https://gitee.com/xege/xege (headers match ege/include)
+Toolchain: WinLibs i686-w64-mingw32 GCC 16.2.0 (UCRT, posix-dwarf)
+Output:    libgraphics.a
+
+Build:
+  cmake -G "MinGW Makefiles" -S <ege-src> -B <build> ^
+    -DCMAKE_BUILD_TYPE=Release ^
+    -DCMAKE_C_COMPILER=i686-w64-mingw32-gcc.exe ^
+    -DCMAKE_CXX_COMPILER=i686-w64-mingw32-g++.exe ^
+    -DEGE_BUILD_DEMO=OFF -DEGE_BUILD_TEST=OFF -DEGE_BUILD_TEMP=OFF ^
+    -DEGE_ENABLE_CAMERA_CAPTURE=OFF
+  cmake --build <build> --target xege
+
+The library is linked statically by the MinGW x86 build.

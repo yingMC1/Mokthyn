@@ -104,13 +104,13 @@
         "-c",
         "if command -v wine64 >/dev/null 2>&1; then wine64 ./Mokthyn.exe; else wine ./Mokthyn.exe; fi"
       ],
-      "options": { "cwd": "${workspaceFolder}/build/Debug" },
+      "options": { "cwd": "${workspaceFolder}/build/x64/Debug" },
       "dependsOn": ["Build Project (Debug)"],
       "problemMatcher": "$gcc",
       "windows": {
         "command": "powershell",
         "args": ["-NoProfile", "-Command", ".\\Mokthyn.exe"],
-        "options": { "cwd": "${workspaceFolder}/build/Debug" }
+        "options": { "cwd": "${workspaceFolder}/build/x64/Debug" }
       }
     },
     {
@@ -122,13 +122,13 @@
         "-c",
         "if command -v wine64 >/dev/null 2>&1; then wine64 ./Mokthyn.exe; else wine ./Mokthyn.exe; fi"
       ],
-      "options": { "cwd": "${workspaceFolder}/build/Release" },
+      "options": { "cwd": "${workspaceFolder}/build/x64/Release" },
       "dependsOn": ["Build Project (Release)"],
       "problemMatcher": "$gcc",
       "windows": {
         "command": "powershell",
         "args": ["-NoProfile", "-Command", ".\\Mokthyn.exe"],
-        "options": { "cwd": "${workspaceFolder}/build/Release" }
+        "options": { "cwd": "${workspaceFolder}/build/x64/Release" }
       }
     },
     {

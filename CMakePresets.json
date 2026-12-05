@@ -3,7 +3,7 @@
   "configurePresets": [
     {
       "name": "debug",
-      "displayName": "Mokthyn Debug (MinGW Makefiles)",
+      "displayName": "Mokthyn x64 Debug (MinGW Makefiles)",
       "generator": "MinGW Makefiles",
       "binaryDir": "${sourceDir}/build/cmake-debug",
       "cacheVariables": {
@@ -14,13 +14,35 @@
     },
     {
       "name": "release",
-      "displayName": "Mokthyn Release (MinGW Makefiles)",
+      "displayName": "Mokthyn x64 Release (MinGW Makefiles)",
       "generator": "MinGW Makefiles",
       "binaryDir": "${sourceDir}/build/cmake-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_MAKE_PROGRAM": "D:/mingw64/bin/mingw32-make.exe",
         "CMAKE_CXX_COMPILER": "D:/mingw64/bin/x86_64-w64-mingw32-g++.exe"
+      }
+    },
+    {
+      "name": "debug-x86",
+      "displayName": "Mokthyn x86 Debug (MinGW Makefiles)",
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/build/cmake-debug-x86",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_MAKE_PROGRAM": "D:/mingw32/bin/mingw32-make.exe",
+        "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe"
+      }
+    },
+    {
+      "name": "release-x86",
+      "displayName": "Mokthyn x86 Release (MinGW Makefiles)",
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/build/cmake-release-x86",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_MAKE_PROGRAM": "D:/mingw32/bin/mingw32-make.exe",
+        "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe"
       }
     }
   ],
@@ -32,6 +54,14 @@
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "debug-x86",
+      "configurePreset": "debug-x86"
+    },
+    {
+      "name": "release-x86",
+      "configurePreset": "release-x86"
     }
   ]
 }
