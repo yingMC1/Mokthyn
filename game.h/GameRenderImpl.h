@@ -8,9 +8,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <ws2tcpip.h>
 
 namespace mokthyn {
@@ -719,30 +721,255 @@ void fillEllipse(int x, int y, int radiusX, int radiusY, ege::color_t color) {
                 std::max(1, scaledLength(radiusY)));
 }
 
-// 俯视小人：双腿/躯干/双臂/头盔，比例全部相对格宽 tileSize 计算，
-// body 画躯干与头盔，dark 画四肢，替代原来没有辨识度的纯色圆
+namespace humanoid_render {
+
+// EGE 的 AA 在当前构建里对离屏 IMAGE 不生效，直接画图元会留下硬锯齿。
+// 这里把小人先画到 8 倍大的蒙版上，再盒式降采样成最终像素，边缘自然平滑。
+constexpr int Supersample = 8;
+// 画布按设计单位计量：140 单位见方，人物本体约 99 单位高。
+// 90 单位对应一格，所以人物约 1.1 格高，在 28~50px 的格子上也看得清，
+// 又不会大到挡住相邻格的敌人和子弹。
+constexpr float CanvasUnits = 140.0f;
+constexpr float UnitsPerTile = 90.0f;
+constexpr float CanvasPerTile = CanvasUnits / UnitsPerTile;
+
+struct MaskPen {
+    PIMAGE mask;
+    float center;
+    float scale;
+
+    float at(float value) const { return center + value * scale; }
+
+    void ellipse(float cx, float cy, float radiusX, float radiusY) const {
+        ege_fillellipse(at(cx - radiusX), at(cy - radiusY),
+                        2.0f * radiusX * scale, 2.0f * radiusY * scale, mask);
+    }
+
+    void circle(float cx, float cy, float radius) const {
+        ellipse(cx, cy, radius, radius);
+    }
+
+    void roundRect(float cx, float cy, float width, float height,
+                   float radius) const {
+        ege_fillroundrect(at(cx - width * 0.5f), at(cy - height * 0.5f),
+                          width * scale, height * scale, radius * scale, mask);
+    }
+
+    void capsule(float x1, float y1, float x2, float y2,
+                 float thickness) const {
+        const int lineWidth =
+            std::max(1, static_cast<int>(std::lround(thickness * scale)));
+        setlinestyle(PS_SOLID, 0, lineWidth, mask);
+        setlinecap(LINECAP_ROUND, mask);
+        ege_line(at(x1), at(y1), at(x2), at(y2), mask);
+        // ege_line 的圆头依赖渲染目标实现，补两端圆点确保四肢末端始终圆润
+        const float radius = thickness * 0.5f;
+        ellipse(x1, y1, radius, radius);
+        ellipse(x2, y2, radius, radius);
+    }
+};
+
+ege::color_t mixColor(ege::color_t from, ege::color_t to, float amount) {
+    const auto mix = [amount](unsigned int a, unsigned int b) {
+        return static_cast<unsigned int>(
+            std::lround(a + (static_cast<float>(b) - a) * amount));
+    };
+    return EGERGB(
+        static_cast<int>(mix((from >> 16) & 0xFFu, (to >> 16) & 0xFFu)),
+        static_cast<int>(mix((from >> 8) & 0xFFu, (to >> 8) & 0xFFu)),
+        static_cast<int>(mix(from & 0xFFu, to & 0xFFu)));
+}
+
+void clearMask(PIMAGE mask, int size) {
+    setfillcolor(EGERGB(0, 0, 0), mask);
+    bar(0, 0, size, size, mask);
+    setfillcolor(EGERGB(255, 255, 255), mask);
+    setlinecolor(EGERGB(255, 255, 255), mask);
+}
+
+void downsampleMask(const ege::color_t *mask, int maskSize, int spriteSize,
+                    std::vector<float> &coverage) {
+    constexpr float InvSamples =
+        1.0f / (255.0f * Supersample * Supersample);
+    for (int y = 0; y < spriteSize; ++y) {
+        for (int x = 0; x < spriteSize; ++x) {
+            unsigned int sum = 0;
+            const ege::color_t *source =
+                mask + static_cast<size_t>(y * Supersample) * maskSize +
+                x * Supersample;
+            for (int sy = 0; sy < Supersample; ++sy)
+                for (int sx = 0; sx < Supersample; ++sx)
+                    sum += source[static_cast<size_t>(sy) * maskSize + sx] &
+                           0xFFu;
+            coverage[static_cast<size_t>(y) * spriteSize + x] =
+                sum * InvSamples;
+        }
+    }
+}
+
+void compositeLayer(std::vector<float> &pixels,
+                    const std::vector<float> &coverage, ege::color_t color,
+                    float alpha) {
+    const float red = ((color >> 16) & 0xFFu) / 255.0f;
+    const float green = ((color >> 8) & 0xFFu) / 255.0f;
+    const float blue = (color & 0xFFu) / 255.0f;
+    for (size_t i = 0; i < coverage.size(); ++i) {
+        const float sourceAlpha = coverage[i] * alpha;
+        if (sourceAlpha <= 0.0f) continue;
+        const float keep = 1.0f - sourceAlpha;
+        float *pixel = &pixels[i * 4];
+        pixel[0] = red * sourceAlpha + pixel[0] * keep;
+        pixel[1] = green * sourceAlpha + pixel[1] * keep;
+        pixel[2] = blue * sourceAlpha + pixel[2] * keep;
+        pixel[3] = sourceAlpha + pixel[3] * keep;
+    }
+}
+
+PIMAGE buildSprite(int spriteSize, ege::color_t body, ege::color_t dark) {
+    const int maskSize = spriteSize * Supersample;
+    PIMAGE mask = newimage(maskSize, maskSize);
+    PIMAGE image = newimage(spriteSize, spriteSize);
+    if (mask == nullptr || image == nullptr) {
+        if (mask != nullptr) delimage(mask);
+        if (image != nullptr) delimage(image);
+        return nullptr;
+    }
+
+    std::vector<float> pixels(
+        static_cast<size_t>(spriteSize) * spriteSize * 4, 0.0f);
+    std::vector<float> coverage(
+        static_cast<size_t>(spriteSize) * spriteSize, 0.0f);
+    const MaskPen pen{mask, maskSize * 0.5f,
+                      static_cast<float>(maskSize) / CanvasUnits};
+
+    const auto layer = [&](ege::color_t color, float alpha,
+                           const auto &drawShapes) {
+        clearMask(mask, maskSize);
+        drawShapes();
+        GdiFlush();
+        downsampleMask(getbuffer(mask), maskSize, spriteSize, coverage);
+        compositeLayer(pixels, coverage, color, alpha);
+    };
+
+    const ege::color_t shadow = EGERGB(7, 12, 16);
+    const ege::color_t highlight =
+        mixColor(body, EGERGB(255, 255, 255), 0.45f);
+
+    // 图层顺序与 v9 定稿一致：每一层只负责一块，深色描边压住亮色边缘，
+    // 手臂/躯干/腿之间始终留一条暗缝，缩小后也不会糊成一个色块。
+    // 两层阴影叠出柔和的落影
+    layer(shadow, 0.34f, [&] { pen.ellipse(0.0f, 49.0f, 28.0f, 6.5f); });
+    layer(shadow, 0.27f, [&] { pen.ellipse(0.0f, 48.5f, 20.0f, 4.4f); });
+    // 双腿 + 靴子（统一深色，和亮色躯干拉开对比）
+    layer(dark, 1.0f, [&] {
+        pen.capsule(-8.0f, 6.0f, -8.5f, 40.0f, 13.0f);
+        pen.capsule(8.0f, 6.0f, 8.5f, 40.0f, 13.0f);
+        pen.roundRect(-8.5f, 45.0f, 16.0f, 9.0f, 4.0f);
+        pen.roundRect(8.5f, 45.0f, 16.0f, 9.0f, 4.0f);
+    });
+    // 战术背心：深色描边 + 亮色内层
+    layer(dark, 1.0f, [&] { pen.roundRect(0.0f, -2.0f, 39.0f, 39.0f, 11.0f); });
+    layer(body, 1.0f, [&] { pen.roundRect(0.0f, -2.0f, 32.5f, 32.5f, 8.5f); });
+    // 双臂：先描边再填亮色，压在躯干之上形成清晰的手臂轮廓
+    layer(dark, 1.0f, [&] {
+        pen.capsule(-18.0f, -13.0f, -21.5f, 12.0f, 11.0f);
+        pen.capsule(18.0f, -13.0f, 21.5f, 12.0f, 11.0f);
+    });
+    layer(body, 1.0f, [&] {
+        pen.capsule(-18.0f, -13.0f, -21.5f, 12.0f, 6.5f);
+        pen.capsule(18.0f, -13.0f, 21.5f, 12.0f, 6.5f);
+    });
+    // 护肩
+    layer(dark, 1.0f, [&] {
+        pen.circle(-19.0f, -14.0f, 8.5f);
+        pen.circle(19.0f, -14.0f, 8.5f);
+    });
+    layer(body, 1.0f, [&] {
+        pen.circle(-19.0f, -14.0f, 6.0f);
+        pen.circle(19.0f, -14.0f, 6.0f);
+    });
+    // 头盔
+    layer(dark, 1.0f, [&] { pen.circle(0.0f, -35.0f, 14.5f); });
+    layer(body, 1.0f, [&] { pen.circle(0.0f, -35.0f, 11.5f); });
+    // 面罩 + 头盔左上角高光
+    layer(dark, 1.0f, [&] { pen.roundRect(0.0f, -32.0f, 17.0f, 5.0f, 2.5f); });
+    layer(highlight, 0.47f,
+          [&] { pen.ellipse(-4.0f, -41.0f, 3.5f, 2.5f); });
+    // 胸前横向织带 + 两条肩带 + 腰带，给背心一点可读的结构
+    layer(dark, 1.0f, [&] {
+        pen.roundRect(0.0f, -2.0f, 34.0f, 6.0f, 2.5f);
+        pen.capsule(-8.0f, -14.0f, -6.0f, 10.0f, 3.6f);
+        pen.capsule(8.0f, -14.0f, 6.0f, 10.0f, 3.6f);
+    });
+    layer(dark, 1.0f, [&] { pen.roundRect(0.0f, 12.0f, 33.0f, 5.5f, 2.5f); });
+
+    ege::color_t *buffer = getbuffer(image);
+    for (size_t i = 0; i < coverage.size(); ++i) {
+        const float *pixel = &pixels[i * 4];
+        const auto encode = [](float value) {
+            return static_cast<unsigned int>(
+                std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f));
+        };
+        const unsigned int alpha = encode(pixel[3]);
+        const unsigned int red = encode(pixel[0]);
+        const unsigned int green = encode(pixel[1]);
+        const unsigned int blue = encode(pixel[2]);
+        buffer[i] = (alpha << 24) | (red << 16) | (green << 8) | blue;
+    }
+    delimage(mask);
+    return image;
+}
+
+struct Sprite {
+    PIMAGE image = nullptr;
+    int pixels = 0;
+    ege::color_t body = 0;
+    ege::color_t dark = 0;
+};
+
+Sprite &cachedSprite(int pixels, ege::color_t body, ege::color_t dark) {
+    static Sprite cache[4];
+    static int next = 0;
+    for (Sprite &sprite : cache) {
+        if (sprite.image != nullptr && sprite.pixels == pixels &&
+            sprite.body == body && sprite.dark == dark)
+            return sprite;
+    }
+    Sprite &sprite = cache[next];
+    next = (next + 1) % 4;
+    if (sprite.image != nullptr) delimage(sprite.image);
+    sprite = Sprite{};
+    sprite.pixels = pixels;
+    sprite.body = body;
+    sprite.dark = dark;
+    sprite.image = buildSprite(pixels, body, dark);
+    return sprite;
+}
+
+}    // namespace humanoid_render
+
+// 俯视小人：头盔/面罩、护肩、战术背心、双臂、双腿和脚下阴影。
+// 预渲染成带 Alpha 的超采样贴图并缓存，运行时只做一次 1:1 混合，
+// 避免在 30px 大小的格子上直接叠图元造成的锯齿和糊成一团。
 void drawHumanoid(int cx, int cy, int tileSize, ege::color_t body,
                   ege::color_t dark) {
-    const int ts = tileSize;
-    const int headR = std::max(2, ts * 16 / 100);
-    const int headY = cy - ts * 26 / 100;
-    const int bodyRx = std::max(3, ts * 24 / 100);
-    const int bodyRy = std::max(4, ts * 30 / 100);
-    const int bodyY = cy + ts * 4 / 100;
-    const int armR = std::max(2, ts * 11 / 100);
-    const int armY = cy - ts * 2 / 100;
-    const int armDx = ts * 24 / 100;
-    const int legRx = std::max(2, ts * 10 / 100);
-    const int legRy = std::max(2, ts * 13 / 100);
-    const int legY = cy + ts * 32 / 100;
-    const int legDx = ts * 11 / 100;
-    fillEllipse(cx - legDx, legY, legRx, legRy, dark);
-    fillEllipse(cx + legDx, legY, legRx, legRy, dark);
-    fillEllipse(cx, bodyY, bodyRx, bodyRy, body);
-    fillEllipse(cx - armDx, armY, armR, armR, dark);
-    fillEllipse(cx + armDx, armY, armR, armR, dark);
-    fillEllipse(cx, headY, headR, headR, body);
-    fillCircle(cx - headR / 2, headY - headR / 2, std::max(1, ts / 16), Text);
+    const int tilePixels = std::max(
+        6, static_cast<int>(std::lround(
+               static_cast<double>(tileSize) * uiFitPercent() / 100.0)));
+    const int spritePixels = std::clamp(
+        static_cast<int>(
+            std::lround(tilePixels * humanoid_render::CanvasPerTile)),
+        20, 180);
+    const humanoid_render::Sprite &sprite =
+        humanoid_render::cachedSprite(spritePixels, body, dark);
+    if (sprite.image == nullptr) {
+        // 极端内存不足时至少保留一个可见的玩家位置
+        fillEllipse(cx, cy, std::max(3, tileSize * 18 / 100),
+                    std::max(3, tileSize * 18 / 100), body);
+        return;
+    }
+    putimage_withalpha(frameBuffer, sprite.image, scaledX(cx) - spritePixels / 2,
+                       scaledY(cy) - spritePixels / 2);
 }
 
 void drawTextLocalized(int x, int y, const std::wstring &displayed, int size,
@@ -941,12 +1168,14 @@ void drawMap() {
         peerY > 0 && peerY < MapRows - 1 && visible[peerY][peerX]) {
         const int peerCenterX = tileScreenX(peerX) + tileSize / 2;
         const int peerCenterY = tileScreenY(peerY) + tileSize / 2;
-        drawHumanoid(peerCenterX, peerCenterY, tileSize, Cyan, EGERGB(37, 55, 76));
+        drawHumanoid(peerCenterX, peerCenterY, tileSize, Cyan,
+                     EGERGB(14, 32, 46));
     }
 
     const int playerCenterX = tileScreenX(playerX) + tileSize / 2;
     const int playerCenterY = tileScreenY(playerY) + tileSize / 2;
-    drawHumanoid(playerCenterX, playerCenterY, tileSize, Green, EGERGB(37, 70, 62));
+    drawHumanoid(playerCenterX, playerCenterY, tileSize, Green,
+                 EGERGB(14, 36, 30));
 
     // 视口外的撤离点、队友和存活 Boss 方向标记（PVP 不显示对手位置，避免透视）
     if (gameMode != GameMode::Pvp) {
