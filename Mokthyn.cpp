@@ -47,117 +47,111 @@ int main() {
         settarget(frameBuffer);
         switch (screen) {
         case Screen::Menu: {
-            const bool newRunKeyPressed = keyPressed('1');
-            const bool enterPressed = keyPressed(VK_RETURN);
-            int clickX = 0, clickY = 0;
-            if (pollMouseClick(clickX, clickY)) {
-                if (designPointInRect(clickX, clickY, menuLeftButton(0))) startRun();
-                else if (designPointInRect(clickX, clickY, menuLeftButton(1)))
-                    screen = Screen::Shop;
-                else if (designPointInRect(clickX, clickY, menuLeftButton(2))) {
-                    helpInputReady = false;
-                    screen = Screen::Help;
-                } else if (designPointInRect(clickX, clickY, menuLeftButton(3))) {
-                    gameMode = GameMode::Coop;
-                    if (!beginHostNetwork())
-                        setMessage(L"主机启动失败，检查 UDP 端口是否被占用");
-                } else if (designPointInRect(clickX, clickY, menuLeftButton(4))) {
-                    if (!beginJoinNetwork()) setMessage(L"网络初始化失败");
-                } else if (hasSavedRun &&
-                           designPointInRect(clickX, clickY, menuRightButton(0))) {
-                    resumeSavedRun();
-                    setMessage(L"已继续存档行动");
-                } else if (designPointInRect(clickX, clickY, menuRightButton(1)))
-                    screen = Screen::Settings;
-                else if (designPointInRect(clickX, clickY, menuRightButton(2)))
-                    startRun();
-                else if (designPointInRect(clickX, clickY, menuRightButton(3))) {
-                    gameMode = GameMode::Pvp;
-                    if (!beginHostNetwork())
-                        setMessage(L"PVP 主机启动失败，检查 UDP 端口是否被占用");
-                } else if (designPointInRect(clickX, clickY, menuBottomButton(0))) {
-                    difficulty = difficulty == Difficulty::Easy ? Difficulty::Normal
-                                 : difficulty == Difficulty::Normal
-                                     ? Difficulty::Hard
-                                     : Difficulty::Easy;
-                    saveArchive();
-                    setMessage(difficulty == Difficulty::Easy     ? L"难度：简单"
-                               : difficulty == Difficulty::Normal ? L"难度：普通"
-                                                                  : L"难度：困难");
-                } else if (designPointInRect(clickX, clickY, menuBottomButton(1)) ||
-                           designPointInRect(clickX, clickY, menuLanguageButton())) {
-                    english = !english;
-                    saveArchive();
-                } else if (designPointInRect(clickX, clickY, menuBottomButton(2))) {
-                    saveArchive();
-                    settarget(nullptr);
-                    closeNetwork();
-                    delimage(frameBuffer);
-                    closegraph();
-                    return 0;
-                }
-            }
-            if (keyPressed('L')) {
-                english = !english;
-                saveArchive();
-            } else if (keyPressed('6') && hasSavedRun) {
-                resumeSavedRun();
-                setMessage(L"已继续存档行动");
-            } else if (newRunKeyPressed || enterPressed) {
-                startRun();
-            } else if (keyPressed('2')) screen = Screen::Shop;
-            else if (keyPressed('3')) {
+            const auto hostGame = [&](GameMode mode) {
+                gameMode = mode;
+                if (!beginHostNetwork())
+                    setMessage(mode == GameMode::Pvp
+                                   ? L"PVP 主机启动失败，检查 UDP 端口是否被占用"
+                                   : L"主机启动失败，检查 UDP 端口是否被占用");
+            };
+            const auto joinGame = [&]() {
+                if (!beginJoinNetwork()) setMessage(L"网络初始化失败");
+            };
+            const auto openHelp = [&]() {
                 helpInputReady = false;
                 screen = Screen::Help;
-            } else if (keyPressed('4')) {
-                gameMode = GameMode::Coop;
-                if (!beginHostNetwork())
-                    setMessage(L"主机启动失败，检查 UDP 端口是否被占用");
-            } else if (keyPressed('5')) {
-                if (!beginJoinNetwork()) setMessage(L"网络初始化失败");
-            } else if (keyPressed('7')) {
-                screen = Screen::Settings;
-            } else if (keyPressed('8')) {
-                startRun();
-            } else if (keyPressed('9')) {
-                gameMode = GameMode::Pvp;
-                if (!beginHostNetwork())
-                    setMessage(L"PVP 主机启动失败，检查 UDP 端口是否被占用");
-            } else if (keyPressed('0')) {
-                difficulty = difficulty == Difficulty::Easy     ? Difficulty::Normal
-                             : difficulty == Difficulty::Normal ? Difficulty::Hard
-                                                                : Difficulty::Easy;
+            };
+            const auto openShop = [&]() { screen = Screen::Shop; };
+            const auto openSettings = [&]() { screen = Screen::Settings; };
+            const auto resumeRun = [&]() {
+                resumeSavedRun();
+                setMessage(L"已继续存档行动");
+            };
+            const auto cycleDifficulty = [&]() {
+                difficulty =
+                    difficulty == Difficulty::Easy ? Difficulty::Normal
+                    : difficulty == Difficulty::Normal ? Difficulty::Hard
+                                                       : Difficulty::Easy;
                 saveArchive();
                 setMessage(difficulty == Difficulty::Easy     ? L"难度：简单"
                            : difficulty == Difficulty::Normal ? L"难度：普通"
                                                               : L"难度：困难");
-            } else if (keyPressed('U')) {
-                if (!openUpdateDownloadPage()) setMessage(L"下载页面无法打开");
-            } else if (keyPressed(VK_ESCAPE)) {
+            };
+            const auto toggleLanguage = [&]() {
+                english = !english;
+                saveArchive();
+            };
+            const auto quitGame = [&]() -> int {
                 saveArchive();
                 settarget(nullptr);
                 closeNetwork();
                 delimage(frameBuffer);
                 closegraph();
                 return 0;
+            };
+
+            const bool newRunKeyPressed = keyPressed('1');
+            const bool enterPressed = keyPressed(VK_RETURN);
+            int clickX = 0, clickY = 0;
+            if (pollMouseClick(clickX, clickY)) {
+                if (designPointInRect(clickX, clickY, menuLeftButton(0))) startRun();
+                else if (designPointInRect(clickX, clickY, menuLeftButton(1)))
+                    openShop();
+                else if (designPointInRect(clickX, clickY, menuLeftButton(2)))
+                    openHelp();
+                else if (designPointInRect(clickX, clickY, menuLeftButton(3)))
+                    hostGame(GameMode::Coop);
+                else if (designPointInRect(clickX, clickY, menuLeftButton(4)))
+                    joinGame();
+                else if (hasSavedRun &&
+                         designPointInRect(clickX, clickY, menuRightButton(0)))
+                    resumeRun();
+                else if (designPointInRect(clickX, clickY, menuRightButton(1)))
+                    openSettings();
+                else if (designPointInRect(clickX, clickY, menuRightButton(2)))
+                    startRun();
+                else if (designPointInRect(clickX, clickY, menuRightButton(3)))
+                    hostGame(GameMode::Pvp);
+                else if (designPointInRect(clickX, clickY, menuBottomButton(0)))
+                    cycleDifficulty();
+                else if (designPointInRect(clickX, clickY, menuBottomButton(1)) ||
+                         designPointInRect(clickX, clickY, menuLanguageButton()))
+                    toggleLanguage();
+                else if (designPointInRect(clickX, clickY, menuBottomButton(2)))
+                    return quitGame();
             }
+            if (keyPressed('L')) toggleLanguage();
+            else if (keyPressed('6') && hasSavedRun) resumeRun();
+            else if (newRunKeyPressed || enterPressed) startRun();
+            else if (keyPressed('2')) openShop();
+            else if (keyPressed('3')) openHelp();
+            else if (keyPressed('4')) hostGame(GameMode::Coop);
+            else if (keyPressed('5')) joinGame();
+            else if (keyPressed('7')) openSettings();
+            else if (keyPressed('8')) startRun();
+            else if (keyPressed('9')) hostGame(GameMode::Pvp);
+            else if (keyPressed('0')) cycleDifficulty();
+            else if (keyPressed('U')) {
+                if (!openUpdateDownloadPage()) setMessage(L"下载页面无法打开");
+            } else if (keyPressed(VK_ESCAPE)) return quitGame();
             drawMenu();
             break;
         }
         case Screen::HostLobby: {
+            const auto leaveLobby = [&]() {
+                closeNetwork();
+                screen = Screen::Menu;
+            };
             int clickX = 0, clickY = 0;
             if (pollMouseClick(clickX, clickY)) {
                 if (designPointInRect(clickX, clickY, lobbyStartButton()) &&
                     peerConnected)
                     startRun();
-                else if (designPointInRect(clickX, clickY, lobbyBackButton())) {
-                    closeNetwork();
-                    screen = Screen::Menu;
-                }
+                else if (designPointInRect(clickX, clickY, lobbyBackButton()))
+                    leaveLobby();
             }
             if (keyPressed(VK_ESCAPE)) {
-                closeNetwork();
-                screen = Screen::Menu;
+                leaveLobby();
             } else if (keyPressed('M')) {
                 gameMode =
                     gameMode == GameMode::Pvp ? GameMode::Coop : GameMode::Pvp;
@@ -208,21 +202,19 @@ int main() {
             if (screen == Screen::JoinIp) drawNetworkLobby();
             break;
         case Screen::JoinLobby: {
+            const auto leaveLobby = [&]() {
+                sendNetworkPacket("LEAVE");
+                closeNetwork();
+                screen = Screen::Menu;
+            };
             int clickX = 0, clickY = 0;
             if (pollMouseClick(clickX, clickY) &&
-                designPointInRect(clickX, clickY, lobbyBackButton())) {
-                sendNetworkPacket("LEAVE");
-                closeNetwork();
-                screen = Screen::Menu;
-            }
-        }
-            if (keyPressed(VK_ESCAPE)) {
-                sendNetworkPacket("LEAVE");
-                closeNetwork();
-                screen = Screen::Menu;
-            }
+                designPointInRect(clickX, clickY, lobbyBackButton()))
+                leaveLobby();
+            if (keyPressed(VK_ESCAPE)) leaveLobby();
             drawNetworkLobby();
             break;
+        }
         case Screen::Shop: {
             int clickX = 0, clickY = 0;
             if (pollMouseClick(clickX, clickY)) {
@@ -282,10 +274,8 @@ int main() {
                 } else if (previousPagePressed) {
                     helpPage = (helpPage + 2) % 3;
                 } else if (downloadPressed) {
-                    const auto result = reinterpret_cast<INT_PTR>(
-                        ShellExecuteW(nullptr, L"open", DownloadUrl, nullptr,
-                                      nullptr, SW_SHOWNORMAL));
-                    if (result <= 32) setMessage(L"下载页面无法打开");
+                    if (!openUpdateDownloadPage())
+                        setMessage(L"下载页面无法打开");
                 }
             }
             drawHelp();
@@ -319,6 +309,10 @@ int main() {
                 saveArchive();
                 if (!resizeSucceeded) archiveStatus = resizeError;
             };
+            const auto checkForUpdates = [&]() {
+                startUpdateCheck();
+                setMessage(L"正在检查更新...", 1200);
+            };
             int clickX = 0, clickY = 0;
             if (pollMouseClick(clickX, clickY)) {
                 bool handled = false;
@@ -342,11 +336,10 @@ int main() {
                     if (designPointInRect(clickX, clickY, settingsResetButton()))
                         resetSettings();
                     else if (designPointInRect(clickX, clickY,
-                                               settingsUpdateButton())) {
-                        startUpdateCheck();
-                        setMessage(L"正在检查更新...", 1200);
-                    } else if (designPointInRect(clickX, clickY,
-                                                 settingsBackButton()))
+                                               settingsUpdateButton()))
+                        checkForUpdates();
+                    else if (designPointInRect(clickX, clickY,
+                                               settingsBackButton()))
                         screen = Screen::Menu;
                 }
             }
@@ -369,8 +362,7 @@ int main() {
             } else if (resetPressed) {
                 resetSettings();
             } else if (keyPressed('U')) {
-                startUpdateCheck();
-                setMessage(L"正在检查更新...", 1200);
+                checkForUpdates();
             }
             drawSettings();
             break;
@@ -427,35 +419,26 @@ int main() {
             break;
         }
         case Screen::Result: {
+            const auto leaveResult = [&]() {
+                if (networkActive) {
+                    sendNetworkPacket("LEAVE");
+                    closeNetwork();
+                }
+                if (networkRun) restoreNetworkArchiveSession();
+                else {
+                    resetRunProgress();
+                    screen = Screen::Menu;
+                    saveArchive();
+                }
+            };
             int clickX = 0, clickY = 0;
             if (pollMouseClick(clickX, clickY) &&
-                designPointInRect(clickX, clickY, resultBackButton())) {
-                if (networkActive) {
-                    sendNetworkPacket("LEAVE");
-                    closeNetwork();
-                }
-                if (networkRun) restoreNetworkArchiveSession();
-                else {
-                    resetRunProgress();
-                    screen = Screen::Menu;
-                    saveArchive();
-                }
-            }
-        }
+                designPointInRect(clickX, clickY, resultBackButton()))
+                leaveResult();
             drawResult();
-            if (keyPressed(VK_RETURN)) {
-                if (networkActive) {
-                    sendNetworkPacket("LEAVE");
-                    closeNetwork();
-                }
-                if (networkRun) restoreNetworkArchiveSession();
-                else {
-                    resetRunProgress();
-                    screen = Screen::Menu;
-                    saveArchive();
-                }
-            }
+            if (keyPressed(VK_RETURN)) leaveResult();
             break;
+        }
         }
         settarget(nullptr);
         putimage(0, 0, frameBuffer);
