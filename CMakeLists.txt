@@ -1,8 +1,15 @@
 cmake_minimum_required(VERSION 3.25)
 
+set(MOKTHYN_ARCH "x64" CACHE STRING "Target architecture: x64 or x86")
+set_property(CACHE MOKTHYN_ARCH PROPERTY STRINGS x64 x86)
+
 if(CMAKE_HOST_UNIX)
     set(CMAKE_SYSTEM_NAME Windows)
-    set(TOOLCHAIN_PREFIX x86_64-w64-mingw32)
+    if(MOKTHYN_ARCH STREQUAL "x86")
+        set(TOOLCHAIN_PREFIX i686-w64-mingw32)
+    else()
+        set(TOOLCHAIN_PREFIX x86_64-w64-mingw32)
+    endif()
 
     # cross compilers to use for C, C++ and RC
     set(CMAKE_C_COMPILER ${TOOLCHAIN_PREFIX}-gcc)
@@ -21,6 +28,15 @@ set(MY_TARGET_NAME Mokthyn)
 set(MY_OUTPUT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/build")
 
 project(${MY_PROJECT_NAME} LANGUAGES CXX)
+# Windows 资源脚本（exe 图标）需要 RC 语言；MinGW 用 windres，MSVC 用 rc.exe
+if(WIN32)
+    enable_language(RC)
+endif()
+if(MINGW)
+    # presets 里编译器是绝对路径，windres 默认仍会从 PATH 找 gcc 预处理。
+    # 显式把 C++ 编译器交给 windres，避免没配 PATH 的机器编译资源失败。
+    set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} --preprocessor=${CMAKE_CXX_COMPILER} --preprocessor-arg=-E --preprocessor-arg=-x --preprocessor-arg=c-header")
+endif()
 if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build configuration" FORCE)
 endif()
@@ -28,10 +44,16 @@ endif()
 file(GLOB DEMO_SOURCE CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 # 排除测试入口文件，避免与主程序 main 重复定义
 list(FILTER DEMO_SOURCE EXCLUDE REGEX "_test\\.cpp$")
+list(REMOVE_DUPLICATES DEMO_SOURCE)
 
 message("DEMO_SOURCE: ${DEMO_SOURCE}")
 
 add_executable(${MY_TARGET_NAME} ${DEMO_SOURCE})
+# 把程序图标编进 exe，资源管理器/任务栏直接显示
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Mokthyn.rc")
+    target_sources(${MY_TARGET_NAME} PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/Mokthyn.rc")
+endif()
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(MY_TARGET_ARCH "x64")
 else()
@@ -141,6 +163,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     endif()
 
     target_compile_options(${MY_TARGET_NAME} PRIVATE -fstack-protector-strong)
+    if(MOKTHYN_ARCH STREQUAL "x86")
+        target_compile_options(${MY_TARGET_NAME} PRIVATE -m32)
+        target_link_options(${MY_TARGET_NAME} PRIVATE -m32)
+    endif()
     target_link_options(${MY_TARGET_NAME} PRIVATE -mwindows -static -static-libgcc -static-libstdc++)
     target_link_libraries(${MY_TARGET_NAME} PRIVATE graphics gdiplus gdi32 imm32 msimg32 ole32 oleaut32 winmm uuid)
 endif()

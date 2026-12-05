@@ -31,7 +31,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_MAKE_PROGRAM": "D:/mingw32/bin/mingw32-make.exe",
-        "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe"
+        "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe",
+        "MOKTHYN_ARCH": "x86"
       }
     },
     {
@@ -42,7 +43,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_MAKE_PROGRAM": "D:/mingw32/bin/mingw32-make.exe",
-        "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe"
+        "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe",
+        "MOKTHYN_ARCH": "x86"
       }
     }
   ],

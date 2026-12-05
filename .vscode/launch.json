@@ -31,6 +31,34 @@
       "MIMode": "gdb",
       "miDebuggerPath": "D:/mingw64/bin/gdb.exe",
       "preLaunchTask": "Build Project (Release)"
+    },
+    {
+      "name": "Launch x86 Debug",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/x86/Debug/Mokthyn.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}/build/x86/Debug",
+      "environment": [],
+      "externalConsole": true,
+      "MIMode": "gdb",
+      "miDebuggerPath": "D:/mingw32/bin/gdb.exe",
+      "preLaunchTask": "Build x86 Project (Debug)"
+    },
+    {
+      "name": "Launch x86 Release",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/x86/Release/Mokthyn.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}/build/x86/Release",
+      "environment": [],
+      "externalConsole": true,
+      "MIMode": "gdb",
+      "miDebuggerPath": "D:/mingw32/bin/gdb.exe",
+      "preLaunchTask": "Build x86 Project (Release)"
     }
   ]
 }

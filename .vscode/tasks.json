@@ -156,6 +156,22 @@
         "args": ["--build", "--preset", "release", "--target", "clean"],
         "options": { "cwd": "${workspaceFolder}" }
       }
+    },
+    {
+      "label": "Build x86 Project (Debug)",
+      "type": "shell",
+      "command": "C:\\Program Files\\CMake\\bin\\cmake.exe",
+      "args": ["--build", "--preset", "debug-x86", "--parallel"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "Build x86 Project (Release)",
+      "type": "shell",
+      "command": "C:\\Program Files\\CMake\\bin\\cmake.exe",
+      "args": ["--build", "--preset", "release-x86", "--parallel"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": "$gcc"
     }
   ]
 }
