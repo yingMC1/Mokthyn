@@ -9,7 +9,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_MAKE_PROGRAM": "D:/mingw64/bin/mingw32-make.exe",
-        "CMAKE_CXX_COMPILER": "D:/mingw64/bin/x86_64-w64-mingw32-g++.exe"
+        "CMAKE_CXX_COMPILER": "D:/mingw64/bin/x86_64-w64-mingw32-g++.exe",
+        "CMAKE_RC_COMPILER": "D:/mingw64/bin/windres.exe"
       }
     },
     {
@@ -20,7 +21,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_MAKE_PROGRAM": "D:/mingw64/bin/mingw32-make.exe",
-        "CMAKE_CXX_COMPILER": "D:/mingw64/bin/x86_64-w64-mingw32-g++.exe"
+        "CMAKE_CXX_COMPILER": "D:/mingw64/bin/x86_64-w64-mingw32-g++.exe",
+        "CMAKE_RC_COMPILER": "D:/mingw64/bin/windres.exe"
       }
     },
     {
@@ -32,6 +34,7 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_MAKE_PROGRAM": "D:/mingw32/bin/mingw32-make.exe",
         "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe",
+        "CMAKE_RC_COMPILER": "D:/mingw32/bin/windres.exe",
         "MOKTHYN_ARCH": "x86"
       }
     },
@@ -44,6 +47,7 @@
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_MAKE_PROGRAM": "D:/mingw32/bin/mingw32-make.exe",
         "CMAKE_CXX_COMPILER": "D:/mingw32/bin/i686-w64-mingw32-g++.exe",
+        "CMAKE_RC_COMPILER": "D:/mingw32/bin/windres.exe",
         "MOKTHYN_ARCH": "x86"
       }
     }

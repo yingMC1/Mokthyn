@@ -85,7 +85,7 @@ cmake --build --preset release-x86
 
 产物分别位于 `build/x64/Release/Mokthyn.exe` 和 `build/x86/Release/Mokthyn.exe`。需要调试构建时，把命令里的 `release` 换成 `debug` 即可。
 
-x86 preset 默认使用 `D:/mingw32/bin/i686-w64-mingw32-g++.exe`，x64 preset 默认使用 `D:/mingw64/bin/x86_64-w64-mingw32-g++.exe`；工具链装在别的路径时，修改 `CMakePresets.json` 中对应的 `CMAKE_CXX_COMPILER` / `CMAKE_MAKE_PROGRAM`。32 位 EGE 静态库位于 `ege/lib/mingw32/`，构建方法见同目录的 `BUILD.txt`。
+x86 preset 默认使用 `D:/mingw32/bin/i686-w64-mingw32-g++.exe`，x64 preset 默认使用 `D:/mingw64/bin/x86_64-w64-mingw32-g++.exe`；工具链装在别的路径时，修改 `CMakePresets.json` 中对应的 `CMAKE_CXX_COMPILER` / `CMAKE_MAKE_PROGRAM` / `CMAKE_RC_COMPILER`。注意：修改 preset 的 `cacheVariables`（如更换编译器路径）后，需要先删除对应的 `build/cmake-*` 目录再重新配置——CMake 重配置不会覆盖缓存中已存在的变量。32 位 EGE 静态库位于 `ege/lib/mingw32/`，构建方法见同目录的 `BUILD.txt`。
 
 ## 许可证
 
